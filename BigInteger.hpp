@@ -39,6 +39,9 @@ class BigInteger {
         int  getNumIntegerDigits() const;
     
         bool getSign() const;
+
+        vector<unsigned int> addDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const;
+        vector<unsigned int> subtractDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const;
     
         // overloaded operators
         BigInteger operator+ ( const BigInteger& rhs ) const;

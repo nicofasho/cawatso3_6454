@@ -1,92 +1,195 @@
 #include "BigInteger.hpp"
 #include "StringHelper.hpp"
 
-BigInteger::BigInteger() {
+BigInteger::BigInteger()
+{
     sign = true;
     integerPart.push_back(0);
 }
 
 BigInteger::BigInteger(const bool sign,
-                 const vector<unsigned int>& intPart) {
+                       const vector<unsigned int> &intPart)
+{
     this->sign = sign;
-    for (unsigned int i=0; i<intPart.size(); i++)
+    for (unsigned int i = 0; i < intPart.size(); i++)
         integerPart.push_back(intPart[i]);
 }
 
-BigInteger::BigInteger(string sNum) {
+BigInteger::BigInteger(string sNum)
+{
     // default sign is positive
     sign = true;
-    string& intString = sNum;
+    string &intString = sNum;
     // starting from the ones digit of the integer part ( tokens[0]), convert
     // each digit to an unsigned int and push it into the "integerPart" vector
-    for (int i=intString.size()-1; i>=0; i--)
+    for (int i = intString.size() - 1; i >= 0; i--)
     {
-        string digitAsString = intString.substr(i,1);
-        if ( digitAsString == "-") {
+        string digitAsString = intString.substr(i, 1);
+        if (digitAsString == "-")
+        {
             sign = false;
         }
         else if (isNumeric(digitAsString))
         {
-            integerPart.push_back( stringToInt(digitAsString) );
+            integerPart.push_back(stringToInt(digitAsString));
         }
     }
-
 }
 
-BigInteger::BigInteger(const BigInteger& rhs) {
+BigInteger::BigInteger(const BigInteger &rhs)
+{
     this->sign = rhs.getSign();
     vector<unsigned int> intPart = rhs.getIntegerPart();
-    for (unsigned int i=0; i<intPart.size(); i++)
+    for (unsigned int i = 0; i < intPart.size(); i++)
         integerPart.push_back(intPart[i]);
 }
 
 // destructor - I'm not "new"ing anything in here so does nothing
-BigInteger::~BigInteger() {
-
+BigInteger::~BigInteger()
+{
 }
 
-
-void BigInteger::setIntegerPart(const vector<unsigned int>& digits) {
+void BigInteger::setIntegerPart(const vector<unsigned int> &digits)
+{
     integerPart.resize(0);
-    for (int i=0; i<digits.size(); i++) {
+    for (int i = 0; i < digits.size(); i++)
+    {
         integerPart.push_back(digits[i]);
     }
 }
 
-void BigInteger::setSign(const bool& positive){
+void BigInteger::setSign(const bool &positive)
+{
     sign = positive;
 }
 
-int BigInteger::getNumIntegerDigits() const {
+int BigInteger::getNumIntegerDigits() const
+{
     return integerPart.size();
 }
 
-vector<unsigned int> BigInteger::getIntegerPart() const {
+vector<unsigned int> BigInteger::getIntegerPart() const
+{
     return integerPart;
 }
 
-bool BigInteger::getSign() const {
+bool BigInteger::getSign() const
+{
     return sign;
 }
 
-BigInteger BigInteger::operator+ ( const BigInteger& rhs ) const {
-    bool sign = true;
+vector<unsigned int> BigInteger::addDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const
+{
+    
     vector<unsigned int> digits;
-    digits.push_back(7);
-    digits.push_back(3);
-    digits.push_back(3);
-    digits.push_back(1);
+    unsigned int carry = 0;
 
-    // Implement this!
+    // loop through both vectors until we are at the last digits
+    while (lhPos < lhs.getNumIntegerDigits() || rhPos < rhs.getNumIntegerDigits())
+    {
+        // if we are at the end of one of the numbers, add 0 to the other side to preserve the digits.
+        unsigned int lhs_digit = (lhPos < lhs.getNumIntegerDigits()) ? lhs.getIntegerPart()[lhPos] : 0;
+        unsigned int rhs_digit = (rhPos < rhs.getNumIntegerDigits()) ? rhs.getIntegerPart()[rhPos] : 0;
 
-    return BigInteger(sign, digits);
+
+        unsigned int sum = lhs_digit + rhs_digit + carry;
+        
+        // if the sum is greater than 9 then extract the digit
+        digits.push_back(sum % 10);
+        // if the sum is greater than 9, we get 1, otherwise 0
+        carry = sum / 10;
+
+        lhPos++;
+        rhPos++;
+    }
+
+    // if we have a leftover carry digit, push it to the end of the result vector
+    if (carry)
+        digits.push_back(carry);
+
+    return digits;
+}
+
+vector<unsigned int> BigInteger::subtractDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const {
+    vector<unsigned int> digits;
+    int borrow = 0;
+
+    // same as addition, loop through both vectors until we are at the last digits
+    while (lhPos < lhs.getNumIntegerDigits() || rhPos < rhs.getNumIntegerDigits()) {
+        int lhs_digit = (lhPos < lhs.getNumIntegerDigits()) ? lhs.getIntegerPart()[lhPos] : 0;
+        int rhs_digit = (rhPos < rhs.getNumIntegerDigits()) ? rhs.getIntegerPart()[rhPos] : 0;
+
+        // subtract, account for if there is a borrowed 10 in the difference
+        int diff = lhs_digit - rhs_digit - borrow;
+
+        if (diff < 0) {
+            // adjust the current difference so that we get the expected digit, account for the next borrowed digit
+            diff += 10;
+            borrow = 1;
+        } else {
+            // if the difference is > 0, we don't need to account for borrowed digits
+            borrow = 0;
+        }
+
+        digits.push_back(diff);
+
+        lhPos++;
+        rhPos++;
+    }
+
+    while (digits.size() > 1 && digits.back() == 0) {
+        digits.pop_back();
+    }
+}
+
+BigInteger BigInteger::operator+(const BigInteger &rhs) const
+{
+    // the case where both signs are the same, can do simple addition
+    if (this->getSign() == rhs.getSign()) {
+        vector<unsigned int> digits = addDigits(*this, rhs, 0, 0);
+        return BigInteger(this->getSign(), digits);
+    } else {
+        // signs are not equal
+        vector<unsigned int> lhs_digits = this->getIntegerPart();
+        vector<unsigned int> rhs_digits = rhs.getIntegerPart();
+
+        // first try to compare the amounts of digits to determine which term is greater,
+        // and therefore, which sign this will end up as
+        bool lhs_bigger = false;
+        if (this->getNumIntegerDigits() > rhs.getNumIntegerDigits()) {
+            lhs_bigger = true;
+        } else if (this->getNumIntegerDigits() < rhs_digits.size()) {
+            lhs_bigger = false;
+        } else {
+            // if they are the same size, we have to compare each digit until we find a difference
+            for (int i = this->getNumIntegerDigits() - 1; i >= 0; i--) {
+                if (lhs_digits[i] > rhs_digits[i]) {
+                    lhs_bigger = true;
+                    break;
+                } else if (lhs_digits[i] < rhs_digits[i]) {
+                    lhs_bigger = false;
+                    break;
+                }
+            }
+        }
+
+        // depending on which term is bigger, we do a subtraction and switch which term is left side, and which is right.
+        vector<unsigned int> digits;
+        if (lhs_bigger) {
+            digits = subtractDigits(*this, rhs, 0, 0);
+            return BigInteger(this->getSign(), digits);
+        } else {
+            digits = subtractDigits(rhs, *this, 0, 0);
+            return BigInteger(rhs.getSign(), digits);
+        }
+    }
 } // end operator +
 
-/*
+
 BigInteger BigInteger::operator- ( const BigInteger& rhs ) const {
 
 } // end operator -
-*/
+
 
 /*
 BigInteger BigInteger::operator* ( const BigInteger& rhs ) const {
@@ -102,13 +205,13 @@ BigInteger BigInteger::operator/ ( const BigInteger& rhs ) const {
 
 */
 
-BigInteger BigInteger::operator- () const {
+BigInteger BigInteger::operator-() const
+{
 
     BigInteger oppositeSignPoint(!sign, integerPart);
     return oppositeSignPoint;
 
 } // end unary minus operator
-
 
 /**
    Overloaded stream redirection operator
@@ -117,17 +220,15 @@ BigInteger BigInteger::operator- () const {
    @returns       a reference to the target output stream for chaining purpo    ses
  */
 
-
-ostream& operator<< ( ostream& _os, const BigInteger& _s )
+ostream &operator<<(ostream &_os, const BigInteger &_s)
 {
     if (!(_s.getSign()))
-         _os << "-";
+        _os << "-";
     else
-         _os << "+";
+        _os << "+";
 
     vector<unsigned int> integerPart = _s.getIntegerPart();
-    for (int i=integerPart.size()-1; i>=0; i--)
+    for (int i = integerPart.size() - 1; i >= 0; i--)
         _os << integerPart[i];
     return _os;
 }
-
