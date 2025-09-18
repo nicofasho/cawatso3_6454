@@ -42,6 +42,7 @@ class BigInteger {
 
         vector<unsigned int> addDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const;
         vector<unsigned int> subtractDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const;
+        bool compareMagnitude(const vector<unsigned int> &lhs, const vector<unsigned int> &rhs, int lhPos, int rhPos) const;
     
         // overloaded operators
         BigInteger operator+ ( const BigInteger& rhs ) const;

@@ -80,7 +80,7 @@ bool BigInteger::getSign() const
 
 vector<unsigned int> BigInteger::addDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const
 {
-    
+
     vector<unsigned int> digits;
     unsigned int carry = 0;
 
@@ -91,9 +91,8 @@ vector<unsigned int> BigInteger::addDigits(const BigInteger &lhs, const BigInteg
         unsigned int lhs_digit = (lhPos < lhs.getNumIntegerDigits()) ? lhs.getIntegerPart()[lhPos] : 0;
         unsigned int rhs_digit = (rhPos < rhs.getNumIntegerDigits()) ? rhs.getIntegerPart()[rhPos] : 0;
 
-
         unsigned int sum = lhs_digit + rhs_digit + carry;
-        
+
         // if the sum is greater than 9 then extract the digit
         digits.push_back(sum % 10);
         // if the sum is greater than 9, we get 1, otherwise 0
@@ -110,23 +109,28 @@ vector<unsigned int> BigInteger::addDigits(const BigInteger &lhs, const BigInteg
     return digits;
 }
 
-vector<unsigned int> BigInteger::subtractDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const {
+vector<unsigned int> BigInteger::subtractDigits(const BigInteger &lhs, const BigInteger &rhs, int lhPos, int rhPos) const
+{
     vector<unsigned int> digits;
     int borrow = 0;
 
     // same as addition, loop through both vectors until we are at the last digits
-    while (lhPos < lhs.getNumIntegerDigits() || rhPos < rhs.getNumIntegerDigits()) {
+    while (lhPos < lhs.getNumIntegerDigits() || rhPos < rhs.getNumIntegerDigits())
+    {
         int lhs_digit = (lhPos < lhs.getNumIntegerDigits()) ? lhs.getIntegerPart()[lhPos] : 0;
         int rhs_digit = (rhPos < rhs.getNumIntegerDigits()) ? rhs.getIntegerPart()[rhPos] : 0;
 
         // subtract, account for if there is a borrowed 10 in the difference
         int diff = lhs_digit - rhs_digit - borrow;
 
-        if (diff < 0) {
+        if (diff < 0)
+        {
             // adjust the current difference so that we get the expected digit, account for the next borrowed digit
             diff += 10;
             borrow = 1;
-        } else {
+        }
+        else
+        {
             // if the difference is > 0, we don't need to account for borrowed digits
             borrow = 0;
         }
@@ -137,59 +141,108 @@ vector<unsigned int> BigInteger::subtractDigits(const BigInteger &lhs, const Big
         rhPos++;
     }
 
-    while (digits.size() > 1 && digits.back() == 0) {
+    while (digits.size() > 1 && digits.back() == 0)
+    {
         digits.pop_back();
     }
+}
+
+bool BigInteger::compareMagnitude(const vector<unsigned int> &lhs_digits, const vector<unsigned int> &rhs_digits, int lhPos, int rhPos) const
+{
+    // first try to compare the amounts of digits to determine which term is greater,
+    // and which sign this will end up as
+    bool lhs_bigger = false;
+    if (lhs_digits.size() > rhs_digits.size())
+    {
+        lhs_bigger = true;
+    }
+    else if (lhs_digits.size() < rhs_digits.size())
+    {
+        lhs_bigger = false;
+    }
+    else
+    {
+        // if the amount of digits is the same, then we must compare
+        // digits one by one until we find a difference
+        for (int i = lhs_digits.size() - 1; i >= 0; i--)
+        {
+            if (lhs_digits[i] > rhs_digits[i])
+            {
+                lhs_bigger = true;
+                break;
+            }
+            else if (lhs_digits[i] < rhs_digits[i])
+            {
+                lhs_bigger = false;
+                break;
+            }
+        }
+    }
+    return lhs_bigger;
 }
 
 BigInteger BigInteger::operator+(const BigInteger &rhs) const
 {
     // the case where both signs are the same, can do simple addition
-    if (this->getSign() == rhs.getSign()) {
+    if (this->getSign() == rhs.getSign())
+    {
         vector<unsigned int> digits = addDigits(*this, rhs, 0, 0);
         return BigInteger(this->getSign(), digits);
-    } else {
+    }
+    else
+    {
         // signs are not equal
         vector<unsigned int> lhs_digits = this->getIntegerPart();
         vector<unsigned int> rhs_digits = rhs.getIntegerPart();
 
-        // first try to compare the amounts of digits to determine which term is greater,
-        // and therefore, which sign this will end up as
-        bool lhs_bigger = false;
-        if (this->getNumIntegerDigits() > rhs.getNumIntegerDigits()) {
-            lhs_bigger = true;
-        } else if (this->getNumIntegerDigits() < rhs_digits.size()) {
-            lhs_bigger = false;
-        } else {
-            // if they are the same size, we have to compare each digit until we find a difference
-            for (int i = this->getNumIntegerDigits() - 1; i >= 0; i--) {
-                if (lhs_digits[i] > rhs_digits[i]) {
-                    lhs_bigger = true;
-                    break;
-                } else if (lhs_digits[i] < rhs_digits[i]) {
-                    lhs_bigger = false;
-                    break;
-                }
-            }
-        }
+        
 
         // depending on which term is bigger, we do a subtraction and switch which term is left side, and which is right.
         vector<unsigned int> digits;
-        if (lhs_bigger) {
+
+        bool lhs_bigger = compareMagnitude(lhs_digits, rhs_digits, 0, 0);
+
+        if (lhs_bigger)
+        {
             digits = subtractDigits(*this, rhs, 0, 0);
             return BigInteger(this->getSign(), digits);
-        } else {
+        }
+        else
+        {
             digits = subtractDigits(rhs, *this, 0, 0);
             return BigInteger(rhs.getSign(), digits);
         }
     }
 } // end operator +
 
+BigInteger BigInteger::operator-(const BigInteger &rhs) const
+{
+    // first check the signs
+    if (this->getSign() != rhs.getSign())
+    {
+        // if the signs are different, then it becomes addition
+        vector<unsigned int> digits = addDigits(*this, rhs, 0, 0);
+        return BigInteger(this->getSign(), digits);
+    }
+    else
+    {
+        // the signs are equal, we must compare magnitudes of the terms
+        vector<unsigned int> lhs_digits = this->getIntegerPart();
+        vector<unsigned int> rhs_digits = rhs.getIntegerPart();
 
-BigInteger BigInteger::operator- ( const BigInteger& rhs ) const {
+        bool lhs_bigger = compareMagnitude(lhs_digits, rhs_digits, 0, 0);
 
+        vector<unsigned int> digits;
+        bool result_sign = true;
+        if (lhs_bigger) {
+            digits = subtractDigits(*this, rhs, 0, 0);
+            result_sign = this->getSign();
+        } else {
+            digits = subtractDigits(rhs, *this, 0, 0);
+            result_sign = !this->getSign();
+        }
+    }
 } // end operator -
-
 
 /*
 BigInteger BigInteger::operator* ( const BigInteger& rhs ) const {
