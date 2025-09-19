@@ -1,5 +1,6 @@
 #include "BigInteger.hpp"
 #include "StringHelper.hpp"
+#include <algorithm>
 
 BigInteger::BigInteger()
 {
@@ -145,6 +146,8 @@ vector<unsigned int> BigInteger::subtractDigits(const BigInteger &lhs, const Big
     {
         digits.pop_back();
     }
+
+    return digits;
 }
 
 bool BigInteger::compareMagnitude(const vector<unsigned int> &lhs_digits, const vector<unsigned int> &rhs_digits, int lhPos, int rhPos) const
@@ -242,6 +245,8 @@ BigInteger BigInteger::operator-(const BigInteger &rhs) const
             digits = subtractDigits(rhs, *this, 0, 0);
             result_sign = !this->getSign();
         }
+
+        return BigInteger(result_sign, digits);
     }
 } // end operator -
 
@@ -276,91 +281,57 @@ BigInteger BigInteger::operator*(const BigInteger &rhs) const
         {
             digits[i + rhs.getNumIntegerDigits()] += carry;
         }
-
-        // remove leading zeros, [2,5,6,7,0,0] is possible because of the initialization
-        while (digits.size() > 1 && digits.back() == 0)
-        {
-            digits.pop_back();
-        }
-
-        // the sign is positive if both operands have the same sign, negative if they differ
-        bool result_sign = (this->getSign() == rhs.getSign());
-
-        return BigInteger(result_sign, digits);
     }
+
+    // remove leading zeros, [2,5,6,7,0,0] is possible because of the initialization
+    while (digits.size() > 1 && digits.back() == 0)
+    {
+        digits.pop_back();
+    }
+
+    // the sign is positive if both operands have the same sign, negative if they differ
+    bool result_sign = (this->getSign() == rhs.getSign());
+
+    return BigInteger(result_sign, digits);
 
 } // end operator *
 
 BigInteger BigInteger::operator/(const BigInteger &rhs) const
 {
-
-    // we must handle several edge cases
-    // Division by zero, we will throw an error
-    if (rhs.getNumIntegerDigits() == 1 && rhs.getIntegerPart()[0] == 0)
+    // Edge cases
+    // division by zero
+    if (rhs.getNumIntegerDigits() == 1 && rhs.getIntegerPart().front() == 0)
     {
-        throw std::runtime_error("Division by zero");
+        throw runtime_error("Division by zero");
     }
 
-    // Numerator is zero
-    if (this->getNumIntegerDigits() == 1 && this->getIntegerPart()[0] == 0)
-    {
-        return BigInteger(true, {0});
-    }
-
-    // since this is integer division, if |lhs| < |rhs|, then lhs / rhs == 0
+    // if the dividend is smaller than the divisor, then return 0
+    // this also covers if the dividend is 0
     if (!compareMagnitude(this->getIntegerPart(), rhs.getIntegerPart(), 0, 0))
     {
-        return BigInteger(true, {0});
+        return BigInteger("0");
     }
 
-    // Now we can do long division
-    vector<unsigned int> lhs_digits = this->getIntegerPart();
-    vector<unsigned int> rhs_digits = rhs.getIntegerPart();
+    // Initialize the needed BigIntegers for dividend and divisor for repeated subtraction
+    // also initialize BigIntegers for the quotient and a BigInteger one to build
+    // up said quotient
+    BigInteger dividend = BigInteger(true, this->getIntegerPart());
+    BigInteger divisor = BigInteger(true, rhs.getIntegerPart());
+    BigInteger quotient("0");
+    BigInteger one("1");
 
-    // initialize the quotient and remainder as empty vectors
-    vector<unsigned int> quotient;
-    vector<unsigned int> remainder;
-
-    // for division, we have to start from the most significant digit, which means we start from the
-    // size() - 1 and loop backwards
-    for (int i = this->getNumIntegerDigits() - 1; i >= 0; i--)
+    while (dividend.getNumIntegerDigits() >= divisor.getNumIntegerDigits() && compareMagnitude(dividend.getIntegerPart(), divisor.getIntegerPart(), 0, 0))
     {
-
-        // insert the current digit at the front of the remainder
-        // this is what we'll be comparing to the rhs to do long division
-        remainder.insert(remainder.begin(), lhs_digits[i]);
-
-        // Remove leading zeros from the remainder before doing division
-        while (remainder.size() > 1 && remainder.back() == 0)
-        {
-            remainder.pop_back();
-        }
-
-        // now we create a BigInteger for the current remainder
-        // and leverage our - operator and compareMagnitude to count the amount of times the
-        // rhs fits into the remainder
-        int count = 0;
-        BigInteger remainderBigInteger(true, remainder);
-
-        while (compareMagnitude(remainderBigInteger.getIntegerPart(), rhs.getIntegerPart(), 0, 0))
-        {
-            remainderBigInteger = remainderBigInteger - rhs;
-            remainder = remainderBigInteger.getIntegerPart();
-            count++;
-        }
-        quotient.insert(quotient.begin(), count);
+        dividend = dividend - divisor;
+        quotient = quotient + one;
     }
 
-    // remove leading zeroes after building up the quotient
-    while (quotient.size() > 1 && quotient.back() == 0)
-    {
-        quotient.pop_back();
-    }
-
-    // Like multiplication, equal signs means a positive result, unequal signs means a negative result.
+    // If the signs of the operands are the same, then the sign is positive
+    // if they differ, the sign is negative
     bool result_sign = (this->getSign() == rhs.getSign());
+    quotient.setSign(result_sign);
 
-    return BigInteger(result_sign, quotient);
+    return quotient;
 
 } // end operator /
 
@@ -390,4 +361,16 @@ ostream &operator<<(ostream &_os, const BigInteger &_s)
     for (int i = integerPart.size() - 1; i >= 0; i--)
         _os << integerPart[i];
     return _os;
+}
+
+int main()
+{
+    BigInteger num1 = BigInteger("-23454");
+    BigInteger num2 = BigInteger("999999999");
+    BigInteger num3 = BigInteger("777");
+
+    std::cout << "-23454 + 999999999 (nine 9s) should equal 999976545. The BigInteger sum is: " << num1 + num2 << endl;
+    std::cout << "999999999 - 777 should equal 999999222. The BigInteger difference is: " << num2 - num3 << endl;
+    std::cout << "-23454 * 777 should equal -18223758. The BigInteger product is: " << num1 * num3 << endl;
+    std::cout << "999999999 / 777 should equal 1287001. The BigInteger quotient is: " << num2 / num3 << endl;
 }
