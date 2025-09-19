@@ -195,8 +195,6 @@ BigInteger BigInteger::operator+(const BigInteger &rhs) const
         vector<unsigned int> lhs_digits = this->getIntegerPart();
         vector<unsigned int> rhs_digits = rhs.getIntegerPart();
 
-        
-
         // depending on which term is bigger, we do a subtraction and switch which term is left side, and which is right.
         vector<unsigned int> digits;
 
@@ -244,19 +242,53 @@ BigInteger BigInteger::operator-(const BigInteger &rhs) const
     }
 } // end operator -
 
-/*
+
 BigInteger BigInteger::operator* ( const BigInteger& rhs ) const {
 
+    vector<unsigned int> lhs_digits = this->getIntegerPart();
+    vector<unsigned int> rhs_digits = rhs.getIntegerPart();
+
+    // The max size of the result is the sum of the size of the operands
+    // some examples: 50 * 50 = 2500 which is 4 digits, 99*99 = 9801 which is also 4 digits
+    // 9 * 999 = 8991 and 4 digits
+    // so we initialize the result vector with the calculated amount of digits as 0s
+    vector<unsigned int> digits(this->getNumIntegerDigits() + rhs.getNumIntegerDigits(), 0);
+
+    // we will multiply every digit with each other, accumulating while accounting for the carry digits
+    // which is why we pre-created the result vector
+    for (int i = 0; i < this->getNumIntegerDigits(); i++) {
+
+        int carry = 0;
+
+        for (int j = 0; j < rhs.getNumIntegerDigits(); j++) {
+            unsigned int product = lhs_digits[i] * rhs_digits[j] + digits[i + j] + carry;
+            digits[i + j] = product % 10;
+            carry = product / 10;
+        }
+
+        // we must properly propogate the carry before the next iteration of the outer loop
+        if (carry) {
+            digits[i + rhs.getNumIntegerDigits()] += carry;
+        }
+
+        // remove leading zeros, [2,5,6,7,0,0] is possible because of the initialization
+        while (digits.size() > 1 && digits.back() == 0) {
+            digits.pop_back();
+        }
+
+        // the sign is positive if both operands have the same sign, negative if they differ
+        bool result_sign = (this->getSign() == rhs.getSign());
+
+        return BigInteger(result_sign, digits);
+    }
 
 } // end operator *
-*/
 
-/*
+
 BigInteger BigInteger::operator/ ( const BigInteger& rhs ) const {
 
 } // end operator /
 
-*/
 
 BigInteger BigInteger::operator-() const
 {
